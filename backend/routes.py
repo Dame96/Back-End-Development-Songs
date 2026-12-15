@@ -51,3 +51,107 @@ def parse_json(data):
 ######################################################################
 # INSERT CODE HERE
 ######################################################################
+
+
+
+### HEALTH  ###
+
+@app.route("/health")
+def health():
+
+    return jsonify(dict(status="OK")), 200
+
+
+### COUNT SONGS ### 
+
+@app.route("/count")
+def count():
+
+    count = db.songs.count_documents({})
+
+    return {"count": count}, 200
+
+
+### GET SONGS  ###
+
+@app.route("/song", methods=["GET"])
+def songs():
+
+    songs = list(db.songs.find({})) # get all documents in the songs collection
+
+    return {"songs": parse_json(songs)}, 200 
+
+
+
+### GET SONG BY ID ####
+
+@app.route("/song/<int:id>", methods=["GET"])
+
+def get_song_by_id(id):
+
+    song = db.songs.find({"id": id})
+
+    if not song:
+        return {"message": f"song with id {id} not found"}, 404
+
+    return parse_json(song), 200 
+
+
+
+ ### INSERT NEW SONG ###
+
+@app.route("/song", methods=["POST"])
+def create_song():
+    # get data from the json body
+    song_in = request.json
+
+    print(song_in["id"])
+
+    # if the id is already there, return 302 with the URL for the resource
+    song = db.songs.find_one({"id": song_in["id"]})
+    if song:
+        return {
+            "Message": f"song with id {song_in['id']} already present"
+        }, 302
+
+    insert_id: InsertOneResult = db.songs.insert_one(song_in)
+
+    return {"inserted id": parse_json(insert_id.inserted_id)}, 201
+
+
+### UPDATE SONG ###
+
+@app.route("/song/<int:id>", methods=["PUT"])
+def update_song(id):
+
+    # get data from the json body
+    new_song = request.json 
+
+    song = db.songs.find_one({"id": id})
+    if song == None:
+        return {"message": "song not found"}, 404
+
+    updated_data = {"$set": new_song}
+
+    result = db.songs.update_one({"id": id}, updated_data)
+
+    if result.modified_count == 0:
+        return {"message": "song found, but nothing updated"}, 200
+
+    else:
+        return parse_json(db.songs.find_one({"id": id})), 201
+
+
+
+### DELETE SONG ###
+
+@app.route("/song/<int:id>", methods=["DELETE"])
+def delete_song(id):
+
+    result = db.songs.delete_one({"id": id})
+
+    if result.deleted_count == 0:
+        return {"message": "song not found"}, 404
+
+    else:
+        return "", 204 
